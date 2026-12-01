@@ -12,6 +12,10 @@ BRAIN = ".atlasbrain"  # pasta do cérebro dentro de cada projeto (como .git ou 
 _default_global = "~/SegundoCerebro" if Path("~/SegundoCerebro").expanduser().is_dir() else "~/AtlasBrain"
 GLOBAL_BRAIN = Path(os.environ.get("ATLASBRAIN_GLOBAL", _default_global)).expanduser()
 REGISTRY = Path.home() / ".config" / "atlasbrain" / "projects.json"
+# Índice fora da pasta indexada: um diretório por projeto, para indexar pastas somente leitura (Drive, /opt) sem
+# escrever nada nelas. Sem a variável, o índice continua em <vault>/.atlasbrain, como sempre.
+DATA_ROOT = (Path(os.environ["ATLASBRAIN_DATA_ROOT"]).expanduser()
+             if os.environ.get("ATLASBRAIN_DATA_ROOT", "").strip() else None)
 
 IGNORE_DIRS = {
     ".git", ".obsidian", ".cerebro", ".trash", "node_modules", ".venv", ".venv-wsl", ".venv-windows", "venv",
@@ -96,6 +100,13 @@ def is_global(vault: Path) -> bool:
 
 
 def data_dir(vault: Path) -> Path:
+    if DATA_ROOT is not None:
+        import hashlib
+        key = hashlib.sha256(str(vault.resolve()).encode()).hexdigest()[:20]
+        d = DATA_ROOT / key
+        d.mkdir(parents=True, exist_ok=True)
+        register(vault)
+        return d
     d = vault / BRAIN
     d.mkdir(exist_ok=True)
     gi = d / ".gitignore"
@@ -109,6 +120,10 @@ def data_dir(vault: Path) -> Path:
 
 def notes_dir(vault: Path) -> Path:
     """Onde decisões/aprendizados são gravados: dentro de .atlasbrain/ num projeto; na raiz no cérebro global."""
+    if DATA_ROOT is not None:
+        d = data_dir(vault) / "notas"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
     return vault if is_global(vault) else vault / BRAIN
 
 
